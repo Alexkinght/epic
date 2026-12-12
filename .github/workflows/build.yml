@@ -1,0 +1,91 @@
+name: 自动打包 Windows (.exe) 与 Android (.apk)
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: 构建 Windows 安装程序 (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖与 PyInstaller
+        working-directory: desktop
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: 使用 PyInstaller 打包桌面程序
+        working-directory: desktop
+        run: |
+          pyinstaller --clean --noconfirm EpicClaimer.spec
+
+      - name: 打包绿色免安装版 ZIP
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist\Epic免费游戏领取\*" -DestinationPath "Epic免费游戏领取-Windows绿色版-2.0.0.zip" -Force
+
+      - name: 使用 NSIS 生成安装程序 (.exe)
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          if (!(Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            choco install nsis -y
+          }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
+
+      - name: 上传 Windows 安装程序 (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows安装程序-Epic免费游戏领取-2.0.0
+          path: desktop/Epic免费游戏领取-安装程序-2.0.0.exe
+
+      - name: 上传 Windows 绿色免安装版 (.zip)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Windows绿色免安装版-Epic免费游戏领取-2.0.0
+          path: desktop/Epic免费游戏领取-Windows绿色版-2.0.0.zip
+
+  build-android:
+    name: 构建 Android 安装包 (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 配置 Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: 编译 Android APK
+        working-directory: android
+        run: |
+          gradle assembleDebug --no-daemon
+
+      - name: 重命名 APK 方便识别
+        working-directory: android
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Epic免费游戏领取-Android-2.0.0.apk
+
+      - name: 上传 Android 安装包 (.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android安装包-Epic免费游戏领取-2.0.0
+          path: android/Epic免费游戏领取-Android-2.0.0.apk
