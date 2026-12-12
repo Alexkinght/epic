@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.EpicClaimer" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#080C12</item>
+        <item name="android:navigationBarColor">#080C12</item>
+    </style>
+</resources>
